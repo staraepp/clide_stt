@@ -120,8 +120,17 @@ been installed or executed. Models are still downloaded only when selected.
 only suitable for Tesla T4-class GPUs. RTX 30/40/50 cards need a rebuild with
 `CUDAARCHS=all-major` (the new default in the build script).
 
-`artifacts/clide_2.1.3_cuda_x64-setup.exe` is the rebuilt installer for current
-NVIDIA cards. It is 575,515,354 bytes with SHA-256
+`artifacts/clide_2.1.4_cuda_x64-setup.exe` is the current installer. It is
+575,522,169 bytes with SHA-256
+`2e7dd4b555d1fc0be62e771380d29c194add86133cd4100195dfcb1864c1ce4e`.
+It fixes the startup `state() called before manage()` panic: Tauri was creating
+the window before `setup` registered `AppState`, and the first command from the
+page could abort the process. The window configs now set `create: false` and
+`setup` builds them after `manage`. The CUDA arch list is unchanged.
+It has not been executed on a Windows desktop.
+
+`artifacts/clide_2.1.3_cuda_x64-setup.exe` is the previous multi-arch installer.
+It is 575,515,354 bytes with SHA-256
 `2cc8b779473e15acdd0742aff45a5363b18fd166f3c46fca4032538fbcc30ca5`.
 Its release build used `CUDAARCHS=75;86;89;120`; CMake emitted
 `compute_120a/sm_120a` for the last entry. The executable contains `sm_75`,

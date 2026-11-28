@@ -31,8 +31,23 @@ this file only records *state of the build*, never product decisions.
   the kernel architecture. The multi-arch CUDA work from 2.1.3 remains valid.
 - Message for affected users: the transcript/insertion behavior in their old
   logs was the CPU build; the 2.1.2/2.1.3 CUDA builds never reached dictation.
-- Next: rebuild the Windows CUDA installer as 2.1.4 and release it. The macOS
-  build should be rebuilt with the same ordering fix.
+- Verified on macOS: the 2.1.4 release build launches, registers the shortcut,
+  and stays alive with the same startup path that could panic before.
+- Artifacts (release https://github.com/staraepp/clide_stt/releases/tag/v2.1.4):
+  - `artifacts/clide_2.1.4_aarch64.dmg`, 17,350,905 bytes, SHA-256
+    `4b49fc3475540a73c0d3f137e37bb266c10709f2b4755f52d47beadbe10b8d67`.
+    Developer ID signed, notarized, stapled, Gatekeeper-accepted. The DMG was
+    rebuilt around the stapled app so the copy inside is stapled too.
+  - `artifacts/clide.app.tar.gz`, 15,130,506 bytes, SHA-256
+    `b65705690c1d6e18c3d4d0a9c58c08733efbe59c24bd7c36f2340565f1ab011d`,
+    signed with `clide-updater.key`; `latest.json` regenerated.
+  - `artifacts/clide_2.1.4_cuda_x64-setup.exe`, 575,522,169 bytes, SHA-256
+    `2e7dd4b555d1fc0be62e771380d29c194add86133cd4100195dfcb1864c1ce4e`.
+    Built at commit `7377906` with `CUDAARCHS=75;86;89;120`; the exe contains
+    `sm_75`, `sm_86`, `sm_89` and `sm_120a`. Not executed on Windows.
+  - Rebuilt Windows host note: CUDA/release artifacts were cached, so the 2.1.4
+    rebuild only recompiled `clide`; the Tauri makensis step still fails and the
+    NSIS installer was produced with system NSIS 3.13 as before.
 
 > Update this file at every milestone, not at the end of a session. The user
 > asked for this explicitly and repeatedly. A milestone is: a decision made, a
