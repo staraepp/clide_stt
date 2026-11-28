@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.4 - 2026-11-28
+
+### Fixed
+- Clide could abort at launch with `state() called before manage() for
+  clide_lib::state::AppState` when the webview finished loading and invoked a
+  command before the setup hook had registered the application state. The main
+  and HUD windows are now created explicitly after the state exists. This was
+  the Windows startup crash seen with the CUDA builds.
+
 ## 2.1.3 - 2026-11-27
 
 ### Changed

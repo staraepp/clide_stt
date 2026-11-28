@@ -13,7 +13,26 @@ https://clide.staraep.fun.
 Read `blueprint.md` (product truth) and `AGENTS.md` (engineering rules) first —
 this file only records *state of the build*, never product decisions.
 
-**Last updated:** 2026-11-27, v2.1.3: signed Metal cold-start release.
+**Last updated:** 2026-11-28, v2.1.4: fixed the startup `state()` panic.
+
+# STARTUP PANIC FIX (2026-11-28, v2.1.4)
+
+- The Windows CUDA builds died at launch with
+  `state() called before manage() for clide_lib::state::AppState`. Tauri creates
+  configured windows *before* the setup hook; the webview could load and invoke
+  `get_system_status` while setup was still opening the database, and the command
+  called `state::<AppState>()` before `manage()`. Release builds use
+  `panic = "abort"`, so the process died with no line in `clide.log`.
+- Both windows now set `"create": false` in `tauri.conf.json`; `setup` manages
+  `AppState` first and then builds them with
+  `WebviewWindowBuilder::from_config`. This is Tauri's documented ordering for
+  state used by startup commands.
+- This was not CUDA, not the driver (the friend's is 621.24 / CUDA 13.5), and not
+  the kernel architecture. The multi-arch CUDA work from 2.1.3 remains valid.
+- Message for affected users: the transcript/insertion behavior in their old
+  logs was the CPU build; the 2.1.2/2.1.3 CUDA builds never reached dictation.
+- Next: rebuild the Windows CUDA installer as 2.1.4 and release it. The macOS
+  build should be rebuilt with the same ordering fix.
 
 > Update this file at every milestone, not at the end of a session. The user
 > asked for this explicitly and repeatedly. A milestone is: a decision made, a

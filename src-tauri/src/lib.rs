@@ -179,6 +179,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         ProviderRegistry::new(ModelStore::new(&data_dir)),
     ));
 
+    // Create the windows only after the state is managed.
+    //
+    // Tauri creates windows from `tauri.conf.json` *before* the setup hook
+    // runs. The webview can finish loading and invoke a command while that
+    // hook is still opening the database — the command then calls
+    // `state::<AppState>()` before `manage()`, which panics. Release builds
+    // abort on panic, so the app dies at launch with no useful log line.
+    // The window configs set `create: false`; this is where they are built.
+    for window_config in &app.config().app.windows {
+        if !window_config.create {
+            tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+        }
+    }
+
     // Load the chosen speech model now, in the background, so the first
     // dictation does not pay for it.
     {
