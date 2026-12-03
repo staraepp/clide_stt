@@ -13,13 +13,131 @@ https://clide.staraep.fun.
 Read `blueprint.md` (product truth) and `AGENTS.md` (engineering rules) first —
 this file only records *state of the build*, never product decisions.
 
-**Last updated:** 2026-10-06, v2.1.1: dictionary + audio-lowering switch.
+**Last updated:** 2026-12-03, README rewritten; v2.1.4 remains current.
+
+# README REWRITE (2026-12-03)
+
+- `README.md` now leads with the download, a "Why Clide?" comparison, a feature
+  list and a macOS/Windows support matrix, then keeps the Local API, privacy,
+  build/test and architecture material. It uses the app icon and release/platform
+  badges instead of the old v0.1 status block.
+- Facts checked against the code: 33 Whisper + 6 Parakeet catalogue entries,
+  macOS 13+ Apple Silicon, Windows x64, Rewrite is macOS 26+ only, Local API
+  default port 47815.
+- No license section: the repository still has no `LICENSE` file, so none was
+  invented.
+
+# STARTUP PANIC FIX (2026-11-28, v2.1.4)
+
+- The Windows CUDA builds died at launch with
+  `state() called before manage() for clide_lib::state::AppState`. Tauri creates
+  configured windows *before* the setup hook; the webview could load and invoke
+  `get_system_status` while setup was still opening the database, and the command
+  called `state::<AppState>()` before `manage()`. Release builds use
+  `panic = "abort"`, so the process died with no line in `clide.log`.
+- Both windows now set `"create": false` in `tauri.conf.json`; `setup` manages
+  `AppState` first and then builds them with
+  `WebviewWindowBuilder::from_config`. This is Tauri's documented ordering for
+  state used by startup commands.
+- This was not CUDA, not the driver (the friend's is 621.24 / CUDA 13.5), and not
+  the kernel architecture. The multi-arch CUDA work from 2.1.3 remains valid.
+- Message for affected users: the transcript/insertion behavior in their old
+  logs was the CPU build; the 2.1.2/2.1.3 CUDA builds never reached dictation.
+- Verified on macOS: the 2.1.4 release build launches, registers the shortcut,
+  and stays alive with the same startup path that could panic before.
+- Artifacts (release https://github.com/staraepp/clide_stt/releases/tag/v2.1.4):
+  - `artifacts/clide_2.1.4_aarch64.dmg`, 17,350,905 bytes, SHA-256
+    `4b49fc3475540a73c0d3f137e37bb266c10709f2b4755f52d47beadbe10b8d67`.
+    Developer ID signed, notarized, stapled, Gatekeeper-accepted. The DMG was
+    rebuilt around the stapled app so the copy inside is stapled too.
+  - `artifacts/clide.app.tar.gz`, 15,130,506 bytes, SHA-256
+    `b65705690c1d6e18c3d4d0a9c58c08733efbe59c24bd7c36f2340565f1ab011d`,
+    signed with `clide-updater.key`; `latest.json` regenerated.
+  - `artifacts/clide_2.1.4_cuda_x64-setup.exe`, 575,522,169 bytes, SHA-256
+    `2e7dd4b555d1fc0be62e771380d29c194add86133cd4100195dfcb1864c1ce4e`.
+    Built at commit `7377906` with `CUDAARCHS=75;86;89;120`; the exe contains
+    `sm_75`, `sm_86`, `sm_89` and `sm_120a`. Not executed on Windows.
+  - Rebuilt Windows host note: CUDA/release artifacts were cached, so the 2.1.4
+    rebuild only recompiled `clide`; the Tauri makensis step still fails and the
+    NSIS installer was produced with system NSIS 3.13 as before.
 
 > Update this file at every milestone, not at the end of a session. The user
 > asked for this explicitly and repeatedly. A milestone is: a decision made, a
 > file group rewritten, a build passing or failing, a test run.
 
 ---
+
+# METAL COLD-START FIX (2026-11-27, v2.1.3)
+
+- Whisper already used Metal; inference was not the slow part. The first model
+  load compiled the embedded Metal source for ~11.3 s on this M2 Pro. Later
+  dictations were already ~440 ms for 7.8 s of audio.
+- The vendored whisper.cpp now builds/loads a precompiled `default.metallib`
+  instead of embedding the source (`GGML_METAL_EMBED_LIBRARY=OFF` by default).
+  `CLIDE_METAL_EMBED_LIBRARY=1` restores the old behavior for experiments.
+- The metallib is committed at `src-tauri/resources/default.metallib`; regenerate
+  it with `scripts/build-metal-library.sh`. `src-tauri/build.rs` copies it beside
+  dev/test binaries, and `src-tauri/tauri.macos.conf.json` puts it in
+  `Contents/Resources`.
+- Fixed the vendored CMake install rule for non-embedded Metal builds.
+- Verified on an M2 Pro: Metal library load 11.336 s -> 0.001 s; first 7.8 s
+  inference 12.457 s -> 1.580 s; app model load 9.45 s -> 983 ms; warm-up
+  inference 914 ms; 329 tests passed / 6 ignored.
+- Built `artifacts/clide_2.1.3_aarch64.dmg`, Developer ID signed, Apple-notarized,
+  stapled and Gatekeeper-verified. SHA-256
+  `9bb1326c2fe8272de3c44571980ce3b8af92cb268ffdd3e12cd65bea950bdfdd`.
+  Release: https://github.com/staraepp/clide_stt/releases/tag/v2.1.3
+
+# WINDOWS CUDA ACCELERATION (2026-11-26, v2.1.2)
+
+- Opt-in `cuda` Cargo feature enables CUDA for local Whisper (`whisper-rs/cuda`)
+  and Parakeet (`parakeet-rs/cuda`). `ort/copy-dylibs` makes the ONNX Runtime
+  provider DLLs available to the packaging script.
+- Windows hardware detection now reports an NVIDIA adapter (`nvidia-smi`) and
+  the active accelerator in CUDA builds. The Models page shows the GPU and
+  `CUDA acceleration`, and model ratings no longer apply the CPU-only speed
+  penalty when CUDA is available.
+- `scripts/build-windows.ps1` auto-detects `CUDA_PATH` or `nvcc.exe`, requires
+  CUDA 13, bundles the ONNX Runtime CUDA provider plus `cudart64_13.dll`,
+  `cublas64_13.dll` and `cublasLt64_13.dll`, and keeps `-CpuOnly` as the
+  original path. It now looks in both `CUDA\v13.0\bin` and `bin\x64`, and
+  `vswhere` is constrained to instances that actually include the VC tools.
+- Verified: macOS `cargo test --lib` 329 passed / 6 ignored, `cargo check`,
+  `npm run build`, Windows CPU `cargo-xwin check`, and a native Windows CUDA
+  release build on a `g4dn.2xlarge` Tesla T4 (Windows Server 2022, CUDA 13.0.48,
+  VS 2022 Build Tools 17.14, `CUDAARCHS=75`). `clide.exe` and the NSIS installer
+  both built. Artifact: `artifacts/clide_2.1.2_cuda_x64-setup.exe`
+  (471,512,593 bytes, SHA-256
+  `ef4c3eba739ff457505e25319d9dedcf46fb1c31fd0e6410233444e793688474`).
+- **The published 2.1.2 CUDA installer is T4-only** (`clide.exe` contains only
+  `sm_75`). It can fail on RTX 30/40/50 cards with no compatible kernel image.
+  The build script now defaults to `CUDAARCHS=75;86;89;120` (T4, RTX 20/30/40/50);
+  rebuild before distributing to RTX users. An explicit `CUDAARCHS` still
+  overrides it, e.g. `all-major` for data-center cards.
+- **Rebuilt 2.1.3 CUDA installer (2026-11-27)** on the same `g4dn.2xlarge` with
+  `CUDAARCHS=75;86;89;120` (CMake emitted `sm_120a` for the last entry).
+  `clide.exe` (192,264,192 bytes) contains `sm_75`, `sm_86`, `sm_89` and
+  `sm_120a` kernels (verified with strings; the release whisper-rs-sys
+  `CUDA_ARCHITECTURES` was `75;86;89;120`). Artifact:
+  `artifacts/clide_2.1.3_cuda_x64-setup.exe`, 575,515,354 bytes, SHA-256
+  `2cc8b779473e15acdd0742aff45a5363b18fd166f3c46fca4032538fbcc30ca5`,
+  attached to https://github.com/staraepp/clide_stt/releases/tag/v2.1.3.
+  It targets T4, RTX 20/30/40 and RTX 50 (including the RTX 5050) but still
+  needs a CUDA 13-capable driver (580+) and WebView2.
+- Packaging note: Tauri's bundled NSIS `makensis` requires the legacy 32-bit
+  `MSVCP60.dll`. The working installer was produced with system NSIS 3.13 plus
+  the Tauri `nsis_tauri_utils` plugin. Live GPU inference, capture, insertion,
+  installer execution and latency were not verified; the installer is unsigned.
+- Next: install the artifact on the T4 host, select CUDA-accelerated Whisper or
+  Parakeet, and measure GPU load/latency with real dictation. Also consider
+  bundling a smaller CUDA runtime; `cublasLt64_13.dll` alone is 477 MB.
+- Build-environment note: the Windows build volume was deleted after 2.1.2, so
+  Rust and the source were reinstalled under `C:/Rust` and `C:/c` on the
+  instance's root volume. CUDA 13, VS 2022 Build Tools, LLVM and NSIS survived.
+  The first `cargo check` after the reinstall failed under disk pressure from a
+  duplicate orphaned debug build; a clean rerun passed. `scripts/build-windows.ps1`
+  now creates a `windows-runtime` placeholder so a fresh checkout passes Tauri's
+  resource-glob check before the real DLLs are copied.
 
 # DICTIONARY + AUDIO-LOWERING SWITCH (2026-10-06, v2.1.1)
 

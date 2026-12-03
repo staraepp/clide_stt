@@ -11,9 +11,17 @@ pub mod context;
 pub mod database;
 pub mod dictation;
 pub mod hud;
+#[cfg(target_os = "macos")]
+pub mod insertion;
+#[cfg(target_os = "windows")]
+#[path = "insertion/windows.rs"]
 pub mod insertion;
 pub mod logging;
 pub mod models;
+#[cfg(target_os = "macos")]
+pub mod permissions;
+#[cfg(target_os = "windows")]
+#[path = "permissions/windows.rs"]
 pub mod permissions;
 pub mod processing;
 pub mod providers;
@@ -136,6 +144,8 @@ pub fn run() {
                 // its GPU state around it; see `TranscriptionProvider::unload`.
                 api::shutdown(app);
                 if let Some(state) = app.try_state::<AppState>() {
+                    state.recorder.set_tap(None);
+                    state.capture_transcription.lock().unwrap_or_else(|e| e.into_inner()).take();
                     state.providers.unload_all();
                 }
             }
@@ -168,6 +178,20 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         recorder,
         ProviderRegistry::new(ModelStore::new(&data_dir)),
     ));
+
+    // Create the windows only after the state is managed.
+    //
+    // Tauri creates windows from `tauri.conf.json` *before* the setup hook
+    // runs. The webview can finish loading and invoke a command while that
+    // hook is still opening the database — the command then calls
+    // `state::<AppState>()` before `manage()`, which panics. Release builds
+    // abort on panic, so the app dies at launch with no useful log line.
+    // The window configs set `create: false`; this is where they are built.
+    for window_config in &app.config().app.windows {
+        if !window_config.create {
+            tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+        }
+    }
 
     // Load the chosen speech model now, in the background, so the first
     // dictation does not pay for it.

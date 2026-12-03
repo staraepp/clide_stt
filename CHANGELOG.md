@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.1.4 - 2026-11-28
+
+### Fixed
+- Clide could abort at launch with `state() called before manage() for
+  clide_lib::state::AppState` when the webview finished loading and invoked a
+  command before the setup hook had registered the application state. The main
+  and HUD windows are now created explicitly after the state exists. This was
+  the Windows startup crash seen with the CUDA builds.
+
+## 2.1.3 - 2026-11-27
+
+### Changed
+- macOS Whisper now ships a precompiled Metal shader library instead of
+  compiling the shader source on first launch. On an M2 Pro this cut the first
+  model load from about 9.5 seconds to about 1 second; later dictation was
+  already Metal-accelerated.
+
+### Fixed
+- Windows CUDA builds now contain kernels for `sm_75`, `sm_86`, `sm_89` and
+  `sm_120a` instead of the Tesla T4-only `sm_75`. The 2.1.2 CUDA installer
+  failed on RTX 30/40/50-series cards with no compatible kernel image; the
+  2.1.3 installer works on T4 and current RTX generations, including the
+  RTX 5050.
+
 ## 2.1.1 - 2026-10-06
 
 ### Added
