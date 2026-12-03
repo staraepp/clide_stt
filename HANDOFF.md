@@ -13,7 +13,19 @@ https://clide.staraep.fun.
 Read `blueprint.md` (product truth) and `AGENTS.md` (engineering rules) first —
 this file only records *state of the build*, never product decisions.
 
-**Last updated:** 2026-11-28, v2.1.4: fixed the startup `state()` panic.
+**Last updated:** 2026-12-03, README rewritten; v2.1.4 remains current.
+
+# README REWRITE (2026-12-03)
+
+- `README.md` now leads with the download, a "Why Clide?" comparison, a feature
+  list and a macOS/Windows support matrix, then keeps the Local API, privacy,
+  build/test and architecture material. It uses the app icon and release/platform
+  badges instead of the old v0.1 status block.
+- Facts checked against the code: 33 Whisper + 6 Parakeet catalogue entries,
+  macOS 13+ Apple Silicon, Windows x64, Rewrite is macOS 26+ only, Local API
+  default port 47815.
+- No license section: the repository still has no `LICENSE` file, so none was
+  invented.
 
 # STARTUP PANIC FIX (2026-11-28, v2.1.4)
 
