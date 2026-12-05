@@ -20,8 +20,8 @@ use super::resample::{MonoDownsampler, TARGET_SAMPLE_RATE};
 /// Formats worth naming in an error message.
 #[cfg(target_os = "macos")]
 pub const SUPPORTED_FORMATS: &str = "wav, m4a, mp3, flac, caf, aiff";
-#[cfg(target_os = "windows")]
-pub const SUPPORTED_FORMATS: &str = "PCM WAV";
+#[cfg(not(target_os = "macos"))]
+pub const SUPPORTED_FORMATS: &str = "wav (PCM)";
 
 /// Longer than this is almost certainly not a dictation, and decoding it would
 /// hold a large buffer and the speech engine for a long time.
@@ -50,11 +50,9 @@ impl std::fmt::Display for DecodeError {
                 f,
                 "The audio could not be read ({detail}). Send one of: {SUPPORTED_FORMATS}."
             ),
-            DecodeError::TooLong => write!(
-                f,
-                "The audio is longer than {} minutes.",
-                MAX_SECONDS / 60
-            ),
+            DecodeError::TooLong => {
+                write!(f, "The audio is longer than {} minutes.", MAX_SECONDS / 60)
+            }
         }
     }
 }
@@ -75,7 +73,9 @@ pub fn check_container(head: &[u8], file_name: Option<&str>) -> Result<(), Decod
         .map(|(_, extension)| extension.to_ascii_lowercase());
     match extension.as_deref() {
         Some("webm") | Some("mkv") => Err(DecodeError::Unsupported("webm".into())),
-        Some("ogg") | Some("oga") | Some("opus") => Err(DecodeError::Unsupported("ogg/opus".into())),
+        Some("ogg") | Some("oga") | Some("opus") => {
+            Err(DecodeError::Unsupported("ogg/opus".into()))
+        }
         _ => Ok(()),
     }
 }
@@ -163,7 +163,8 @@ fn to_16k(mono: &[f32], rate: f64) -> Vec<i16> {
             let below = position.floor() as usize;
             let above = (below + 1).min(mono.len().saturating_sub(1));
             let fraction = (position - below as f64) as f32;
-            let sample = mono[below.min(mono.len() - 1)] * (1.0 - fraction) + mono[above] * fraction;
+            let sample =
+                mono[below.min(mono.len() - 1)] * (1.0 - fraction) + mono[above] * fraction;
             (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16
         })
         .collect()
@@ -197,7 +198,8 @@ mod tests {
         };
         let mut writer = hound::WavWriter::create(path, spec).unwrap();
         for index in 0..(rate as f32 * seconds) as usize {
-            let value = ((index as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin() * 8000.0) as i16;
+            let value = ((index as f32 * 440.0 * std::f32::consts::TAU / rate as f32).sin()
+                * 8000.0) as i16;
             for _ in 0..channels {
                 writer.write_sample(value).unwrap();
             }
@@ -217,8 +219,15 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         let expected = 32_000i64;
-        assert!((samples.len() as i64 - expected).abs() < 64, "got {}", samples.len());
-        assert!(samples.iter().any(|s| s.abs() > 4000), "the signal was lost");
+        assert!(
+            (samples.len() as i64 - expected).abs() < 64,
+            "got {}",
+            samples.len()
+        );
+        assert!(
+            samples.iter().any(|s| s.abs() > 4000),
+            "the signal was lost"
+        );
     }
 
     #[test]
@@ -228,12 +237,16 @@ mod tests {
         let samples = decode_to_16k_mono(&path).unwrap();
         let _ = std::fs::remove_file(&path);
 
-        assert!((samples.len() as i64 - 16_000).abs() < 64, "got {}", samples.len());
+        assert!(
+            (samples.len() as i64 - 16_000).abs() < 64,
+            "got {}",
+            samples.len()
+        );
     }
 
     #[test]
     fn a_text_file_is_unreadable_not_a_panic() {
-        let path = temp("not-audio.m4a");
+        let path = temp("not-audio.wav");
         std::fs::write(&path, b"this is not audio").unwrap();
         let result = decode_to_16k_mono(&path);
         let _ = std::fs::remove_file(&path);
@@ -258,21 +271,41 @@ mod tests {
     #[test]
     fn the_error_names_the_formats_that_work() {
         let message = DecodeError::Unsupported("webm".into()).to_string();
-        assert!(message.contains("wav") && message.contains("m4a"));
+        assert!(message.contains("wav"));
+        assert_eq!(message.contains("m4a"), cfg!(target_os = "macos"));
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(not(target_os = "macos"))]
 pub fn decode_to_16k_mono(path: &Path) -> Result<Vec<i16>, DecodeError> {
- let mut reader = hound::WavReader::open(path).map_err(|_| DecodeError::Unsupported("Windows imports currently support PCM WAV only".into()))?;
- let spec = reader.spec();
- if spec.sample_rate == 0 || spec.channels == 0 || spec.bits_per_sample == 0 { return Err(DecodeError::Unreadable("invalid WAV format".into())); }
- if reader.duration() as f64 / spec.sample_rate.max(1) as f64 > MAX_SECONDS as f64 { return Err(DecodeError::TooLong); }
- let input: Vec<f32> = if spec.sample_format == hound::SampleFormat::Float {
- reader.samples::<f32>().collect::<Result<_,_>>().map_err(|e| DecodeError::Unreadable(e.to_string()))?
- } else { let scale = 2_f32.powi(spec.bits_per_sample as i32 - 1);
- reader.samples::<i32>().map(|v| v.map(|v| v as f32 / scale)).collect::<Result<_,_>>().map_err(|e| DecodeError::Unreadable(e.to_string()))? };
- let mono: Vec<f32> = input.chunks(spec.channels.max(1) as usize).map(|f| f.iter().sum::<f32>() / f.len() as f32).collect();
- if mono.is_empty() { return Err(DecodeError::Unreadable("no audio".into())); }
- Ok(to_16k(&mono, spec.sample_rate as f64))
+    let mut reader =
+        hound::WavReader::open(path).map_err(|error| DecodeError::Unreadable(error.to_string()))?;
+    let spec = reader.spec();
+    if spec.sample_rate == 0 || spec.channels == 0 || spec.bits_per_sample == 0 {
+        return Err(DecodeError::Unreadable("invalid WAV format".into()));
+    }
+    if reader.duration() as f64 / spec.sample_rate.max(1) as f64 > MAX_SECONDS as f64 {
+        return Err(DecodeError::TooLong);
+    }
+    let input: Vec<f32> = if spec.sample_format == hound::SampleFormat::Float {
+        reader
+            .samples::<f32>()
+            .collect::<Result<_, _>>()
+            .map_err(|e| DecodeError::Unreadable(e.to_string()))?
+    } else {
+        let scale = 2_f32.powi(spec.bits_per_sample as i32 - 1);
+        reader
+            .samples::<i32>()
+            .map(|v| v.map(|v| v as f32 / scale))
+            .collect::<Result<_, _>>()
+            .map_err(|e| DecodeError::Unreadable(e.to_string()))?
+    };
+    let mono: Vec<f32> = input
+        .chunks(spec.channels.max(1) as usize)
+        .map(|f| f.iter().sum::<f32>() / f.len() as f32)
+        .collect();
+    if mono.is_empty() {
+        return Err(DecodeError::Unreadable("no audio".into()));
+    }
+    Ok(to_16k(&mono, spec.sample_rate as f64))
 }

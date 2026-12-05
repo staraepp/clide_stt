@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -16,7 +17,7 @@ import { ProviderStep } from "./steps/ProviderStep";
 import { TestDictationStep } from "./steps/TestDictationStep";
 import { FinishStep } from "./steps/FinishStep";
 
-const STEPS = [
+const ALL_STEPS = [
   "welcome",
   "microphone",
   "accessibility",
@@ -26,7 +27,8 @@ const STEPS = [
   "finish",
 ] as const;
 
-type Step = (typeof STEPS)[number];
+type Step = (typeof ALL_STEPS)[number];
+const STEPS = ALL_STEPS.filter((step) => !isLinux || step !== "accessibility");
 
 /**
  * First-run setup.

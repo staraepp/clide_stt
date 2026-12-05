@@ -25,6 +25,7 @@ pub struct SystemStatus {
     /// The accelerator macOS actually accepted, if any.
     pub registered_shortcut: Option<String>,
     pub shortcut_registered: bool,
+    pub desktop_shortcut: bool,
     pub provider_name: String,
     pub model_name: String,
     /// Whether the selected engine can run the selected model right now. False
@@ -87,6 +88,10 @@ pub fn get_system_status(app: AppHandle) -> SystemStatus {
         settings,
         registered_shortcut,
         shortcut_registered,
+        #[cfg(target_os = "linux")]
+        desktop_shortcut: shortcuts::portal::is_wayland(),
+        #[cfg(not(target_os = "linux"))]
+        desktop_shortcut: false,
         provider_name,
         model_name,
         provider_ready,
@@ -102,6 +107,11 @@ pub fn get_system_status(app: AppHandle) -> SystemStatus {
 /// next time they try to dictate — that another app already owns the keys.
 #[tauri::command]
 pub fn set_shortcut(app: AppHandle, accelerator: String) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if shortcuts::portal::is_wayland() {
+        return Err("Change the shortcut through your desktop's shortcut settings.".into());
+    }
+
     if !shortcuts::is_valid(&accelerator) {
         return Err(format!("\"{accelerator}\" is not a valid shortcut."));
     }
@@ -112,6 +122,19 @@ pub fn set_shortcut(app: AppHandle, accelerator: String) -> Result<(), String> {
         .update_settings(|settings| settings.shortcut = accelerator.clone())?;
     events::emit_bare(&app, events::SETTINGS_CHANGED);
     Ok(())
+}
+
+#[tauri::command]
+pub async fn configure_desktop_shortcut(_app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if shortcuts::portal::is_wayland() {
+        if shortcuts::hyprland::active_desktop() {
+            return tauri::async_runtime::spawn_blocking(move || shortcuts::hyprland::check_binding(&_app))
+                .await.map_err(|error| error.to_string())?;
+        }
+        return shortcuts::portal::register(&_app, true).await;
+    }
+    Err("Desktop shortcut settings are unavailable on this platform.".into())
 }
 
 #[tauri::command]
@@ -237,7 +260,7 @@ pub fn get_about() -> About {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod readiness_tests {
     use crate::models::ModelStore;
     use crate::providers::ProviderRegistry;

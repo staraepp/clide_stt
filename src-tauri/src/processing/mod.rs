@@ -36,9 +36,9 @@ impl ProcessingMode {
     /// `refine::RefinerRegistry` — and if none is, the deterministic result is
     /// used rather than the dictation failing.
     pub fn is_available(self) -> bool {
-        #[cfg(target_os = "windows")]
+        #[cfg(not(target_os = "macos"))]
         { self != Self::Rewrite }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "macos")]
         { true }
     }
 

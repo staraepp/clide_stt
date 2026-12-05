@@ -49,7 +49,18 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
         SETTINGS => focus_main(app, Some("settings")),
         DICTATE => {
             let app = app.clone();
-            tauri::async_runtime::spawn(async move { pipeline::start(&app).await });
+            tauri::async_runtime::spawn(async move {
+                if app
+                    .state::<crate::state::AppState>()
+                    .session
+                    .state()
+                    .is_capturing()
+                {
+                    pipeline::stop(&app).await;
+                } else {
+                    pipeline::start(&app).await;
+                }
+            });
         }
         QUIT => app.exit(0),
         other => tracing::debug!(other, "unhandled tray menu item"),
@@ -77,6 +88,10 @@ pub fn update_status(app: &AppHandle, state: &DictationState) {
         | DictationState::Transcribing { .. }
         | DictationState::Processing => "clide — Transcribing",
         DictationState::Inserting => "clide — Inserting",
+        DictationState::Complete {
+            method: crate::dictation::machine::InsertionMethod::Clipboard,
+            ..
+        } => "clide — Copied",
         DictationState::Complete { .. } => "clide — Done",
         _ => "clide — Needs attention",
     };

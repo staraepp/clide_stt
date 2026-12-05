@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { useState } from "react";
 import { Card, CardHeader } from "@/components/Card";
 import { StatusDot, type Tone } from "@/components/StatusDot";
@@ -73,7 +74,9 @@ export function SystemCard({
           }
         />
 
-        <Row
+        {isLinux ? (
+          <Row tone="ready" name="Delivery" value="Clipboard" />
+        ) : <Row
           tone={permissionTone(accessibility)}
           name="Accessibility"
           value={
@@ -106,7 +109,7 @@ export function SystemCard({
               </Button>
             )
           }
-        />
+        />}
 
         {usingAppleSpeech && (
           <Row
@@ -134,9 +137,9 @@ export function SystemCard({
           name="Shortcut"
           value={
             status.shortcutRegistered ? (
-              <Keys accelerator={status.settings.shortcut} />
+              <Keys accelerator={status.registeredShortcut ?? ""} />
             ) : (
-              "In use by another app"
+              "Inactive"
             )
           }
           wide={!usingAppleSpeech}

@@ -119,7 +119,7 @@ export function Sidebar({
           {label}
         </div>
         <div className="flex items-center gap-1.5 text-[11.5px] text-ink-3">
-          <Keys accelerator={status.settings.shortcut} />
+          <Keys accelerator={status.registeredShortcut ?? ""} />
         </div>
       </div>
     </aside>

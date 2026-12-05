@@ -1,0 +1,63 @@
+name: Linux
+
+on:
+  push:
+    branches: [main, ci/linux-x86-64]
+    paths:
+      - ".github/workflows/linux.yml"
+      - "src/**"
+      - "src-tauri/**"
+      - "*.html"
+      - "package*.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+  pull_request:
+    paths:
+      - ".github/workflows/linux.yml"
+      - "src/**"
+      - "src-tauri/**"
+      - "*.html"
+      - "package*.json"
+      - "vite.config.ts"
+      - "tsconfig.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+          - runner: ubuntu-24.04
+            arch: amd64
+    runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_BUILD_JOBS: 3
+      GGML_NATIVE: "OFF"
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 8
+      CARGO_PROFILE_RELEASE_LTO: thin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake libclang-dev libasound2-dev libgtk-layer-shell-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+      - run: rustup update stable && rustup default stable
+      - run: npm ci
+      - run: npm run app:build -- --ci --bundles deb
+      - run: cargo test --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clide-linux-${{ matrix.arch }}
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error

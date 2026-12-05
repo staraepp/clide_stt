@@ -1,3 +1,5 @@
+import { DesktopShortcut } from "@/components/DesktopShortcut";
+import { isLinux } from "@/lib/platform";
 import { useState } from "react";
 import { Segmented } from "@/components/Segmented";
 import { Toggle } from "@/components/Toggle";
@@ -31,7 +33,9 @@ export function SettingsView({
       >
         <div className="flex flex-wrap items-start gap-6">
           <div>
-            <ShortcutRecorder
+            {status.desktopShortcut ? (
+              <DesktopShortcut shortcut={status.registeredShortcut} />
+            ) : <ShortcutRecorder
               value={status.settings.shortcut}
               onChange={async (accelerator) => {
                 setShortcutError(null);
@@ -42,13 +46,13 @@ export function SettingsView({
                   setShortcutError(commands.errorMessage(error));
                 }
               }}
-            />
+            />}
             {shortcutError && (
               <p className="mt-2 max-w-[280px] text-[12px] text-stop">
                 {shortcutError}
               </p>
             )}
-            {!status.shortcutRegistered && !shortcutError && (
+            {!status.desktopShortcut && !status.shortcutRegistered && !shortcutError && (
               <p className="mt-2 max-w-[280px] text-[12px] text-warn">
                 This shortcut isn't active. Another app may already be using it.
               </p>
@@ -87,7 +91,7 @@ export function SettingsView({
         </div>
       </Section>
 
-      <Section
+      {!isLinux && <Section
         title="Live typing"
         description="Words appear in the app you are speaking to as you say them, instead of all at once when you stop."
       >
@@ -107,9 +111,9 @@ export function SettingsView({
         <p className="mt-3 text-[12px] leading-relaxed text-ink-3">
           {liveTypingNote(status)}
         </p>
-      </Section>
+      </Section>}
 
-      <Section
+      {!isLinux && <Section
         title="Music and other audio"
         description="Music playing while you speak makes clide hear you worse. This turns the Mac's volume down while you record."
       >
@@ -131,7 +135,7 @@ export function SettingsView({
             </span>
           </span>
         </label>
-      </Section>
+      </Section>}
 
       <Section
         title="Dictionary"
@@ -278,16 +282,18 @@ export function SettingsView({
 
       <Section
         title="Permissions"
-        description="clide needs the microphone to hear you and Accessibility to type into other applications."
+        description={isLinux
+          ? "Clide uses your default microphone. Finished dictations are copied for you to paste."
+          : "Clide needs the microphone to hear you and Accessibility to type into other applications."}
       >
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => commands.openMicrophoneSettings()}>
+          {!isLinux && <Button onClick={() => commands.openMicrophoneSettings()}>
             Microphone settings
-          </Button>
-          <Button onClick={() => commands.openAccessibilitySettings()}>
+          </Button>}
+          {!isLinux && <Button onClick={() => commands.openAccessibilitySettings()}>
             Accessibility settings
-          </Button>
-          {status.permissions.accessibility !== "granted" && !status.adHocBuild && (
+          </Button>}
+          {!isLinux && status.permissions.accessibility !== "granted" && !status.adHocBuild && (
             <Button
               onClick={async () => {
                 setPermissionRepair(null);
@@ -317,16 +323,16 @@ export function SettingsView({
           <Button
             variant="ghost"
             onClick={async () => {
-              setInsertionTest("Focus an editable field — testing in 2 seconds…");
+              setInsertionTest(isLinux ? "Copying test text…" : "Focus an editable field — testing in 2 seconds…");
               try {
                 const result = await commands.testInsertion();
-                setInsertionTest(`Inserted into ${result}.`);
+                setInsertionTest(isLinux ? result : `Inserted into ${result}.`);
               } catch (error) {
                 setInsertionTest(commands.errorMessage(error));
               }
             }}
           >
-            Test insertion
+            {isLinux ? "Test clipboard" : "Test insertion"}
           </Button>
         </div>
         {insertionTest && (

@@ -1,4 +1,4 @@
-//! Apple live typing is not exposed on Windows; local capture recognition runs instead.
+//! Apple live typing is not exposed on this platform; local capture recognition runs instead.
 use tauri::AppHandle;
 pub type LiveSlot = std::sync::Mutex<Option<()>>;
 pub struct LiveOutcome {

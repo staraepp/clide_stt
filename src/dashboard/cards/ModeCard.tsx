@@ -1,3 +1,4 @@
+import { isMac } from "@/lib/platform";
 import { Card, CardHeader } from "@/components/Card";
 import { Segmented } from "@/components/Segmented";
 import * as commands from "@/lib/commands";
@@ -40,8 +41,8 @@ export function ModeCard({
           {
             value: "rewrite",
             label: "Rewrite",
-            hint: /Win/i.test(navigator.platform) ? "Rewrite is unavailable in this Windows build" : "Refines with an on-device model",
-            disabled: /Win/i.test(navigator.platform),
+            hint: !isMac ? "Rewrite is available on macOS" : "Refines with an on-device model",
+            disabled: !isMac,
           },
         ]}
       />

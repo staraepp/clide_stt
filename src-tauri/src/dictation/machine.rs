@@ -23,7 +23,7 @@ pub enum FailureStage {
     Insertion,
 }
 
-/// How the transcript actually reached the focused application.
+/// How the transcript was delivered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum InsertionMethod {
@@ -34,6 +34,8 @@ pub enum InsertionMethod {
     Typed,
     /// Placed on the clipboard and pasted with a synthetic Cmd+V.
     ClipboardPaste,
+    /// Copied for the user to paste manually.
+    Clipboard,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

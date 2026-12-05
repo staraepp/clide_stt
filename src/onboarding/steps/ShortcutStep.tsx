@@ -1,3 +1,4 @@
+import { DesktopShortcut } from "@/components/DesktopShortcut";
 import { Command } from "lucide-react";
 import { useState } from "react";
 import { Segmented } from "@/components/Segmented";
@@ -35,7 +36,9 @@ export function ShortcutStep({
       />
 
       <div className="mt-4">
-        <ShortcutRecorder
+        {status.desktopShortcut ? (
+          <DesktopShortcut shortcut={status.registeredShortcut} />
+        ) : <ShortcutRecorder
           value={status.settings.shortcut}
           onChange={async (accelerator) => {
             setError(null);
@@ -46,11 +49,11 @@ export function ShortcutStep({
               setError(commands.errorMessage(caught));
             }
           }}
-        />
+        />}
         {error && (
           <p className="mt-2 text-[12px] text-stop">{error}</p>
         )}
-        {!error && !status.shortcutRegistered && (
+        {!status.desktopShortcut && !error && !status.shortcutRegistered && (
           <p className="mt-2 text-[12px] text-warn">
             That combination isn't available. Try another.
           </p>

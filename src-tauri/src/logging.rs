@@ -40,10 +40,18 @@ pub fn init() {
 pub fn log_path() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     return Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("Clide/Logs/clide.log"));
-    #[cfg(not(target_os = "windows"))]
-    let home = std::env::var_os("HOME")?;
-    #[cfg(not(target_os = "windows"))]
-    Some(PathBuf::from(home).join("Library/Logs/Clide/clide.log"))
+    #[cfg(target_os = "linux")]
+    {
+        let state_home = std::env::var_os("XDG_STATE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))?;
+        Some(state_home.join("clide/clide.log"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = std::env::var_os("HOME")?;
+        Some(PathBuf::from(home).join("Library/Logs/Clide/clide.log"))
+    }
 }
 
 fn open_log_file() -> Option<File> {

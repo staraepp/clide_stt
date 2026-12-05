@@ -1,0 +1,47 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Clide",
+        "url": "index.html",
+        "create": false,
+        "width": 1180,
+        "height": 800,
+        "minWidth": 940,
+        "minHeight": 660,
+        "center": true
+      },
+      {
+        "label": "hud",
+        "url": "hud.html",
+        "create": false,
+        "width": 340,
+        "height": 56,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "alwaysOnTop": true,
+        "focus": false,
+        "focusable": false,
+        "visible": false,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["deb"],
+    "createUpdaterArtifacts": false,
+    "linux": {
+      "deb": {
+        "depends": ["libgtk-layer-shell0", "libasound2t64"],
+        "files": {
+          "/usr/share/applications/com.staraep.clide.desktop": "resources/com.staraep.clide.desktop",
+          "/usr/share/doc/clide/hyprland-global-shortcuts-v1.xml": "resources/protocols/hyprland-global-shortcuts-v1.xml"
+        }
+      }
+    }
+  }
+}

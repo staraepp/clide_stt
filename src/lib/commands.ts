@@ -90,6 +90,8 @@ export const copyText = (text: string) => invoke<void>("copy_text", { text });
 export const getSettings = () => invoke<AppSettings>("get_settings");
 export const getSystemStatus = () => invoke<SystemStatus>("get_system_status");
 
+export const configureDesktopShortcut = () => invoke<void>("configure_desktop_shortcut");
+
 export const setShortcut = (accelerator: string) =>
   invoke<void>("set_shortcut", { accelerator });
 

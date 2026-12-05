@@ -28,7 +28,7 @@ export function Ribbon({
 }: {
   state: DictationState;
   levelRef: RefObject<number>;
-  shortcut: string;
+  shortcut: string | null;
   behavior: DictationBehavior;
 }) {
   const failure = failureDetail(state);
@@ -93,7 +93,9 @@ export function Ribbon({
             >
               {failure ??
                 transcript ??
-                `${behavior === "hold" ? "Hold" : "Press"} ${shortcut} anywhere and speak.`}
+                (shortcut
+                  ? `${behavior === "hold" ? "Hold" : "Press"} ${shortcut} anywhere and speak.`
+                  : "Start dictation and speak.")}
             </motion.p>
           )}
         </AnimatePresence>

@@ -110,7 +110,7 @@ impl TranscriptionProvider for LocalWhisperProvider {
     fn default_model(&self) -> &'static str {
         #[cfg(target_os = "macos")]
         { "whisper-large-v3-turbo" }
-        #[cfg(target_os = "windows")]
+        #[cfg(not(target_os = "macos"))]
         { "whisper-base" }
     }
 

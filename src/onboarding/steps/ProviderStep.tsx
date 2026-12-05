@@ -1,3 +1,4 @@
+import { isMac } from "@/lib/platform";
 import { useEffect, useState } from "react";
 import { EVENTS, on } from "@/lib/events";
 import { Cpu } from "lucide-react";
@@ -16,7 +17,6 @@ export function ProviderStep({
   status: SystemStatus;
   refresh: () => void;
 }) {
-  const windows = /Win/i.test(navigator.platform);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -49,7 +49,7 @@ export function ProviderStep({
               {status.providerReady ? "" : " · not downloaded yet"}
             </p>
           </div>
-          {!windows && !usingBuiltIn && (
+          {isMac && !usingBuiltIn && (
             <Button
               className="ml-auto"
               size="sm"
@@ -64,9 +64,9 @@ export function ProviderStep({
         </div>
 
         <p className="text-[12px] leading-relaxed text-ink-3">
-          {windows ? "Download a local speech model to begin. Whisper Base is the initial CPU-friendly choice. You can install other Whisper or Parakeet models from Models later." : "Apple Speech is built into macOS and works right now. For higher accuracy you can download Whisper or Parakeet models from the Models page whenever you like."}
+          {!isMac ? "Download a local speech model to begin. Whisper Base is the initial CPU-friendly choice. You can install other Whisper or Parakeet models from Models later." : "Apple Speech is built into macOS and works right now. For higher accuracy you can download Whisper or Parakeet models from the Models page whenever you like."}
         </p>
-        {windows && !status.providerReady && <Button disabled={downloading} onClick={async () => {
+        {!isMac && !status.providerReady && <Button disabled={downloading} onClick={async () => {
           setDownloading(true); setError("");
           try { await commands.downloadModel(status.settings.modelId); refresh(); }
           catch (e) { setDownloading(false); setError(String(e)); }

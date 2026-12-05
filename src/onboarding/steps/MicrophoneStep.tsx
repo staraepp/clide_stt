@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { Mic } from "lucide-react";
 import { Button } from "@/components/Button";
 import { StatusDot } from "@/components/StatusDot";
@@ -27,7 +28,7 @@ export function MicrophoneStep({
           {granted
             ? "Microphone access granted."
             : denied
-              ? "macOS is blocking the microphone for clide."
+              ? "Clide could not open the microphone."
               : "Not granted yet."}
         </span>
 
@@ -36,7 +37,7 @@ export function MicrophoneStep({
             variant="primary"
             className="ml-auto"
             onClick={async () => {
-              if (denied) {
+              if (denied && !isLinux) {
                 commands.openMicrophoneSettings();
               } else {
                 await commands.requestMicrophonePermission();
@@ -44,7 +45,7 @@ export function MicrophoneStep({
               refresh();
             }}
           >
-            {denied ? "Open System Settings" : "Allow microphone"}
+            {isLinux ? "Check microphone" : denied ? "Open System Settings" : "Allow microphone"}
           </Button>
         )}
       </div>

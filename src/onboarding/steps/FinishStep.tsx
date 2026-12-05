@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { Check } from "lucide-react";
 import { motion } from "motion/react";
 import { Keys } from "@/components/Keys";
@@ -19,9 +20,11 @@ export function FinishStep({ status }: { status: SystemStatus }) {
         clide is ready
       </h1>
       <p className="mx-auto mt-3 max-w-[400px] text-[13.5px] leading-relaxed text-ink-2">
-        Dictate from any app with <Keys accelerator={status.settings.shortcut} />.
-        Everything you dictate is saved as text in your local history — the
-        audio never is.
+        {status.registeredShortcut && (
+          <>Dictate from any app with <Keys accelerator={status.registeredShortcut} />.{" "}</>
+        )}
+        {isLinux && "Paste your finished dictation from the clipboard. "}
+        Your transcripts are saved in local history.
       </p>
     </div>
   );

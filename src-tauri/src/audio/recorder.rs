@@ -188,6 +188,11 @@ fn worker_loop(rx: Receiver<Command>, clip_dir: PathBuf, level: Arc<AtomicU32>, 
     }
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) fn open_input_for_permission_check() -> Result<(), AudioError> {
+    open_stream(Arc::new(AtomicU32::new(0)), Arc::default()).map(drop)
+}
+
 fn open_stream(level: Arc<AtomicU32>, tap: TapSlot) -> Result<Active, AudioError> {
     let host = cpal::default_host();
     let device = host

@@ -109,8 +109,8 @@ mod tests {
         }
 
         assert!(
-            found.iter().any(|c| c.provider.id() == "apple"),
-            "Apple Speech ships with macOS and should always be able to rescue"
+            found.iter().any(|c| c.provider.id() == "apple") == cfg!(target_os = "macos"),
+            "Only macOS ships Apple Speech"
         );
     }
 }

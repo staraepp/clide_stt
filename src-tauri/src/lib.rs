@@ -1,4 +1,4 @@
-//! Clide — system-wide dictation for macOS.
+//! Clide — on-device desktop dictation.
 //!
 //! Rust owns everything native: the microphone, the global shortcut, provider
 //! requests, the Accessibility integration, and persistence.
@@ -16,12 +16,18 @@ pub mod insertion;
 #[cfg(target_os = "windows")]
 #[path = "insertion/windows.rs"]
 pub mod insertion;
+#[cfg(target_os = "linux")]
+#[path = "insertion/linux.rs"]
+pub mod insertion;
 pub mod logging;
 pub mod models;
 #[cfg(target_os = "macos")]
 pub mod permissions;
 #[cfg(target_os = "windows")]
 #[path = "permissions/windows.rs"]
+pub mod permissions;
+#[cfg(target_os = "linux")]
+#[path = "permissions/linux.rs"]
 pub mod permissions;
 pub mod processing;
 pub mod providers;
@@ -59,18 +65,31 @@ const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // whisper.cpp debug diagnostics include recognized tokens. Keep them out of stdout.
+    whisper_rs::install_logging_hooks();
     logging::init();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "clide starting");
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(
+    let builder = tauri::Builder::default().plugin(tauri_plugin_updater::Builder::new().build());
+    let use_native_shortcut = {
+        #[cfg(target_os = "linux")]
+        { !shortcuts::portal::is_wayland() }
+        #[cfg(not(target_os = "linux"))]
+        { true }
+    };
+    let builder = if use_native_shortcut {
+        builder.plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
                     shortcuts::on_shortcut(app, event.state());
                 })
                 .build(),
         )
+    } else {
+        builder
+    };
+
+    builder
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
             commands::dictation::start_dictation,
@@ -103,6 +122,7 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::get_system_status,
             commands::settings::set_shortcut,
+            commands::settings::configure_desktop_shortcut,
             commands::settings::set_dictation_behavior,
             commands::settings::set_processing_mode,
             commands::settings::set_visual_intensity,
@@ -139,6 +159,18 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("clide failed to start")
         .run(|app, event| {
+            #[cfg(target_os = "linux")]
+            if let tauri::RunEvent::WindowEvent {
+                label,
+                event: tauri::WindowEvent::CloseRequested { .. },
+                ..
+            } = &event
+            {
+                if label == "main" {
+                    app.exit(0);
+                }
+            }
+
             if let tauri::RunEvent::Exit = event {
                 // Free the loaded speech model before the process tears down
                 // its GPU state around it; see `TranscriptionProvider::unload`.
@@ -189,7 +221,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // The window configs set `create: false`; this is where they are built.
     for window_config in &app.config().app.windows {
         if !window_config.create {
-            tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+            let _window =
+                tauri::WebviewWindowBuilder::from_config(app.handle(), window_config)?.build()?;
+            #[cfg(target_os = "linux")]
+            if _window.label() == hud::LABEL {
+                hud::configure_linux(&_window);
+            }
         }
     }
 
@@ -209,10 +246,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Register the configured shortcut. A failure here is reported through
     // system status rather than being fatal: the app is still usable, and the
     // System card explains that the shortcut is inactive.
-    let accelerator = handle.state::<AppState>().settings().shortcut;
-    if let Err(error) = shortcuts::register(&handle, &accelerator) {
-        tracing::warn!(%error, "the global shortcut is not active");
-    }
+    setup_shortcut(&handle);
 
     if let Err(error) = tray::build(&handle) {
         tracing::warn!(?error, "could not create the menu-bar item");
@@ -222,6 +256,31 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     spawn_audio_reaper(handle.clone());
 
     Ok(())
+}
+
+fn setup_shortcut(app: &AppHandle) {
+    let settings = app.state::<AppState>().settings();
+    #[cfg(target_os = "linux")]
+    if shortcuts::portal::is_wayland() {
+        if shortcuts::hyprland::active_desktop() {
+            shortcuts::hyprland::setup(app);
+            return;
+        }
+        app.manage(shortcuts::portal::PortalShortcut::default());
+        if settings.onboarding_complete {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = shortcuts::portal::register(&app, false).await {
+                    tracing::warn!(%error, "the global shortcut is not active");
+                }
+            });
+        }
+        return;
+    }
+
+    if let Err(error) = shortcuts::register(app, &settings.shortcut) {
+        tracing::warn!(%error, "the global shortcut is not active");
+    }
 }
 
 /// Keep the menu-bar tooltip in step with the dictation state.

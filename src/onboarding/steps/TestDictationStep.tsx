@@ -1,3 +1,6 @@
+import { isLinux } from "@/lib/platform";
+import { Button } from "@/components/Button";
+import * as commands from "@/lib/commands";
 import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 
@@ -5,7 +8,7 @@ import { Keys } from "@/components/Keys";
 import { StatusDot } from "@/components/StatusDot";
 import { useDictationState } from "@/dictation/useDictationState";
 import { stateLabel, stateTone, failureDetail } from "@/dictation/labels";
-import type { SystemStatus } from "@/lib/types";
+import { isBusy, type SystemStatus } from "@/lib/types";
 import { cn } from "@/lib/cn";
 import { StepLayout } from "../StepLayout";
 
@@ -27,7 +30,16 @@ export function TestDictationStep({
   const state = useDictationState();
   const [value, setValue] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const succeeded = value.trim().length > 0;
+  const [copiedTranscript, setCopiedTranscript] = useState("");
+  const succeeded = isLinux
+    ? copiedTranscript.length > 0 && value.trim() === copiedTranscript.trim()
+    : value.trim().length > 0;
+
+  useEffect(() => {
+    if (state.kind === "complete" && state.method === "clipboard") {
+      setCopiedTranscript(state.transcript);
+    }
+  }, [state]);
 
   // Focus the field so the shortcut has somewhere to insert into.
   useEffect(() => {
@@ -44,15 +56,32 @@ export function TestDictationStep({
     <StepLayout
       icon={<Sparkles size={18} />}
       title="Try it once"
-      description="Click into the box, then use your shortcut and say a sentence. This runs the real pipeline, not a demo."
+      description={isLinux
+        ? "Dictate a sentence, then paste it into the box below."
+        : "Click into the box, then use your shortcut and say a sentence."}
     >
-      <div className="flex items-center gap-2.5 text-[12.5px] text-ink-2">
+      {status.registeredShortcut && <div className="flex items-center gap-2.5 text-[12.5px] text-ink-2">
         <span>
           {status.settings.behavior === "hold" ? "Hold" : "Press"}
         </span>
-        <Keys accelerator={status.settings.shortcut} />
+        <Keys accelerator={status.registeredShortcut ?? ""} />
         <span>and speak</span>
-      </div>
+      </div>}
+      {isLinux && (
+        <Button
+          className="mt-2"
+          disabled={!status.providerReady || (state.kind !== "capturing" && isBusy(state))}
+          onClick={async () => {
+            if (state.kind === "capturing") {
+              await commands.stopDictation();
+            } else {
+              await commands.startDictation();
+            }
+          }}
+        >
+          {state.kind === "capturing" ? "Stop and transcribe" : "Start dictation"}
+        </Button>
+      )}
 
       <textarea
         ref={textareaRef}
@@ -82,7 +111,7 @@ export function TestDictationStep({
             (succeeded
               ? "That's the whole pipeline working."
               : state.kind === "idle"
-                ? "Waiting for your shortcut."
+                ? status.registeredShortcut ? "Waiting for your shortcut." : "Ready to record."
                 : stateLabel(state))}
         </span>
       </div>

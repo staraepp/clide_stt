@@ -109,7 +109,7 @@ fn nvidia_gpu_name() -> Option<String> {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 fn detect() -> Hardware {
     let apple_silicon = sysctl_u64("hw.optional.arm64").unwrap_or(0) == 1;
 
@@ -142,6 +142,38 @@ fn sysctl_string(name: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 fn sysctl_u64(name: &str) -> Option<u64> {
     sysctl_string(name)?.parse().ok()
+}
+
+#[cfg(target_os = "linux")]
+fn detect() -> Hardware {
+    let total_memory_bytes = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|info| {
+            info.lines()
+                .find_map(|line| line.strip_prefix("MemTotal:"))?
+                .split_whitespace()
+                .next()?
+                .parse::<u64>()
+                .ok()?
+                .checked_mul(1024)
+        })
+        .unwrap_or(8 * 1_073_741_824);
+    let chip = std::fs::read_to_string("/proc/device-tree/model")
+        .ok()
+        .map(|model| model.trim_end_matches('\0').to_owned())
+        .filter(|model| !model.is_empty())
+        .unwrap_or_else(|| format!("{} processor", std::env::consts::ARCH));
+
+    Hardware {
+        chip,
+        total_memory_bytes,
+        performance_cores: std::thread::available_parallelism()
+            .map(|cores| cores.get() as u32)
+            .unwrap_or(1),
+        apple_silicon: false,
+        gpu_name: None,
+        accelerator: None,
+    }
 }
 
 #[cfg(test)]

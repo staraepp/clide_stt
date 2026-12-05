@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Clide
+Comment=On-device dictation
+Exec=/usr/bin/clide
+Icon=clide
+Categories=Utility;
+Terminal=false
+NoDisplay=true

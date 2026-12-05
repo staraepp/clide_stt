@@ -7,7 +7,9 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
+#[cfg(not(target_os = "linux"))]
+use tauri::LogicalSize;
+use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 use crate::state::AppState;
 
@@ -48,14 +50,19 @@ pub fn show(app: &AppHandle) {
     };
 
     SHOWN.fetch_add(1, Ordering::SeqCst);
-    fit_to_state(app, &window);
-    position(app, &window);
-    sync_interactivity(app, &window);
+    #[cfg(target_os = "linux")]
+    show_linux(app, window);
+    #[cfg(not(target_os = "linux"))]
+    {
+        fit_to_state(app, &window);
+        position(app, &window);
+        sync_interactivity(app, &window);
 
-    if let Err(error) = window.show() {
-        tracing::warn!(?error, "could not show the HUD");
+        if let Err(error) = window.show() {
+            tracing::warn!(?error, "could not show the HUD");
+        }
+        let _ = window.set_always_on_top(true);
     }
-    let _ = window.set_always_on_top(true);
 }
 
 /// Hide the HUD once its exit animation has played, unless it is shown again
@@ -144,6 +151,7 @@ fn target_size(app: &AppHandle) -> (f64, f64) {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn fit_to_state(app: &AppHandle, window: &WebviewWindow) {
     let (width, height) = target_size(app);
     if let Err(error) = window.set_size(LogicalSize::new(width, height)) {
@@ -155,13 +163,63 @@ fn fit_to_state(app: &AppHandle, window: &WebviewWindow) {
 ///
 /// A HUD that swallows clicks while someone is trying to work is worse than no
 /// HUD, so interactivity is opt-in per state rather than always on.
-pub fn sync_interactivity(app: &AppHandle, window: &WebviewWindow) {
+#[cfg(not(target_os = "linux"))]
+fn sync_interactivity(app: &AppHandle, window: &WebviewWindow) {
     // Only the failure card puts controls (Retry, Copy, the draggable
     // transcript) on screen.
     let needs_input = showing_card(app);
 
     if let Err(error) = window.set_ignore_cursor_events(!needs_input) {
         tracing::debug!(?error, "could not update HUD cursor behaviour");
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn configure_linux(window: &WebviewWindow) {
+    use gtk::prelude::*;
+    use gtk_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+
+    let Ok(native) = window.gtk_window() else {
+        return;
+    };
+    native.set_accept_focus(false);
+    native.set_focus_on_map(false);
+    if gtk_layer_shell::is_supported() {
+        native.init_layer_shell();
+        native.set_namespace("clide-hud");
+        native.set_layer(Layer::Top);
+        native.set_anchor(Edge::Bottom, true);
+        native.set_layer_shell_margin(Edge::Bottom, BOTTOM_MARGIN as i32);
+        native.set_keyboard_mode(KeyboardMode::None);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn show_linux(app: &AppHandle, window: WebviewWindow) {
+    use gtk::prelude::*;
+    use gtk_layer_shell::LayerShell;
+
+    let app_for_window = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || {
+        let Ok(native) = window.gtk_window() else {
+            return;
+        };
+        let (width, height) = target_size(&app_for_window);
+        native.resize(width as i32, height as i32);
+        if !native.is_layer_window() {
+            position(&app_for_window, &window);
+            native.set_keep_above(true);
+        }
+        // The GDK input region needs a realized window, so apply it after mapping.
+        native.show_all();
+        let region = gtk::cairo::Region::create();
+        native.input_shape_combine_region(if showing_card(&app_for_window) {
+            None
+        } else {
+            Some(&region)
+        });
+    }) {
+        tracing::warn!(?error, "could not show the HUD");
     }
 }
 
@@ -182,13 +240,15 @@ fn position(app: &AppHandle, window: &WebviewWindow) {
     // asynchronously, so reading the window back can return the old one.
     let scale = monitor.scale_factor();
     let (width, height) = target_size(app);
-    let (width, height) = ((width * scale).round() as i32, (height * scale).round() as i32);
+    let (width, height) = (
+        (width * scale).round() as i32,
+        (height * scale).round() as i32,
+    );
     let area = monitor.work_area();
 
     let x = area.position.x + ((area.size.width as i32 - width) / 2);
-    let y = area.position.y + area.size.height as i32
-        - height
-        - (BOTTOM_MARGIN * scale).round() as i32;
+    let y =
+        area.position.y + area.size.height as i32 - height - (BOTTOM_MARGIN * scale).round() as i32;
 
     if let Err(error) = window.set_position(PhysicalPosition::new(x, y)) {
         tracing::debug!(?error, "could not position the HUD");

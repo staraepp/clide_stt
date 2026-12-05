@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { useEffect, useState } from "react";
 
 import { Wordmark } from "@/components/Wordmark";
@@ -26,6 +27,7 @@ export function AboutSection() {
       .getAbout()
       .then(setAbout)
       .catch((error) => console.error("could not read build info", error));
+    if (isLinux) return;
     commands
       .checkForUpdates(false)
       .then(setUpdate)
@@ -88,7 +90,9 @@ export function AboutSection() {
         />
       </div>
 
-      <div className="flex items-center gap-3">
+      {isLinux ? (
+        <p className="text-[12px] text-ink-3">Update Clide by installing a newer Linux package.</p>
+      ) : <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] text-ink">
             {update?.updateAvailable
@@ -115,7 +119,7 @@ export function AboutSection() {
             {checking ? "Checking…" : "Check now"}
           </Button>
         )}
-      </div>
+      </div>}
 
       <p className="text-[11.5px] text-ink-3">
         {about.license} licensed. Everything runs on this device.

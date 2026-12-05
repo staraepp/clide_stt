@@ -136,7 +136,11 @@ impl AppSettings {
             fallback: FallbackPolicy::default(),
             refine_style: RefineStyle::default(),
             spoken_punctuation: true,
-            refine_engines: vec!["apple-intelligence".to_string()],
+            refine_engines: if cfg!(target_os = "macos") {
+                vec!["apple-intelligence".to_string()]
+            } else {
+                Vec::new()
+            },
             refine_model: None,
             technical_vocabulary: TechnicalVocabulary::default(),
             format_technical_terms: false,
@@ -273,6 +277,11 @@ pub fn reconcile(
         let fallback = providers.default_provider();
         settings.provider_id = fallback.id().to_string();
         settings.model_id = fallback.default_model().to_string();
+        changed = true;
+    }
+
+    if !settings.mode.is_available() {
+        settings.mode = ProcessingMode::Polished;
         changed = true;
     }
 
@@ -455,9 +464,13 @@ mod tests {
         settings.refine_engines = vec!["groq-rewrite".into(), "apple-intelligence".into()];
 
         assert!(reconcile(&mut settings, &providers, &refiners));
-        assert_eq!(settings.provider_id, "apple");
-        assert_eq!(settings.model_id, "apple-speech");
-        assert_eq!(settings.refine_engines, vec!["apple-intelligence".to_string()]);
+        let provider = providers.default_provider();
+        assert_eq!(settings.provider_id, provider.id());
+        assert_eq!(settings.model_id, provider.default_model());
+        assert_eq!(
+            settings.refine_engines,
+            AppSettings::defaults(provider.id(), provider.default_model()).refine_engines
+        );
     }
 
     #[test]

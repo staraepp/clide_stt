@@ -111,7 +111,8 @@
 
   html,
   body,
-  #root {
+  #root,
+  #hud {
     height: 100%;
   }
 

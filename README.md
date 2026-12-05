@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>System-wide dictation that never leaves your machine.</b><br>
-  Hold one shortcut, speak, and the text lands in whatever app you were typing in.
+  Hold one shortcut, speak, and use the transcript in the app you were working in.
 </p>
 
 <p align="center">
@@ -15,7 +15,7 @@
   <img alt="100% on-device" src="https://img.shields.io/badge/transcription-100%25%20on--device-111111?style=flat-square">
 </p>
 
-Clide is a local-first dictation app for macOS and Windows. Apple Speech, Whisper
+Clide is a local-first dictation app for macOS, Windows and Linux. Apple Speech, Whisper
 and Parakeet run on your hardware. There is no account, no cloud API key, and no
 audio leaving the device.
 
@@ -32,10 +32,13 @@ shortcut → capture → transcribe → process → insert → history
 - **Windows** — the CUDA `setup.exe`. Unsigned, so SmartScreen may warn. WebView2
   is required; CUDA acceleration needs an NVIDIA driver 580 or newer and falls
   back to CPU otherwise.
+- **Linux** — run a source build on Fedora or build a Debian package on Ubuntu.
+  The Linux GitHub Actions workflow builds Debian packages on native ARM64 and
+  x86‑64 runners.
 
-On first launch, Clide walks through microphone access, Accessibility access,
-your shortcut and an engine, then asks you to run one real dictation before
-opening the dashboard.
+On first launch, Clide walks through microphone access, shortcut setup, and
+engine selection. Linux onboarding downloads a local speech model and asks you
+to paste the completed test dictation.
 
 ## Why Clide?
 
@@ -47,8 +50,8 @@ opening the dashboard.
 | Your history | A vendor database | A local SQLite file you can open |
 | Cost | Usually a subscription | No subscription |
 
-- **It lands in the app you were using.** Accessibility insertion on macOS,
-  native input on Windows, and the clipboard no matter what.
+- **It works across apps.** Clide uses Accessibility on macOS, native input on
+  Windows, and the clipboard on Linux.
 - **It learns how you spell.** The dictionary records the words you actually
   dictate and respells the ones you add by hand.
 - **It is fast where it matters.** Models are warmed on launch; Apple Speech can
@@ -80,14 +83,14 @@ opening the dashboard.
 
 ## Platform support
 
-| | macOS | Windows |
-| --- | --- | --- |
-| Minimum | macOS 13, Apple Silicon | Windows 10/11, x64 |
-| Engines | Apple Speech, Whisper, Parakeet | Whisper, Parakeet |
-| Acceleration | Metal | CUDA or CPU |
-| Rewrite | Apple Intelligence (macOS 26+) | — |
-| Insertion | Accessibility, with Cmd+V fallback | Native input, with clipboard fallback |
-| Live typing | Apple Speech | — |
+| | macOS | Windows | Linux |
+| --- | --- | --- | --- |
+| Build targets | macOS 13, Apple Silicon | Windows 10/11, x64 | ARM64 and x86‑64 with WebKitGTK 4.1 |
+| Engines | Apple Speech, Whisper, Parakeet | Whisper, Parakeet | Whisper, Parakeet |
+| Acceleration | Metal | CUDA or CPU | CPU |
+| Rewrite | Apple Intelligence (macOS 26+) | — | — |
+| Delivery | Accessibility, with Cmd+V fallback | Native input, with clipboard fallback | Copy and paste |
+| Live typing | Apple Speech | — | — |
 
 ## Status
 
@@ -120,6 +123,53 @@ powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 
 CUDA 13 is optional; the script builds the CUDA package when it finds `nvcc`, and
 `-CpuOnly` builds without it. See [`docs/windows-port.md`](docs/windows-port.md).
+
+### Linux
+
+Install Rust stable, Node.js, npm and the desktop build dependencies.
+
+**Fedora / Asahi**
+
+```bash
+sudo dnf install gcc gcc-c++ cmake clang llvm-devel pkgconf-pkg-config openssl-devel \
+  alsa-lib-devel gtk3-devel webkit2gtk4.1-devel gtk-layer-shell-devel \
+  libayatana-appindicator-gtk3-devel libxdo-devel librsvg2-devel
+npm ci
+GGML_NATIVE=OFF npm run app:build -- --no-bundle
+src-tauri/target/release/clide
+```
+
+**Ubuntu 24.04**
+
+```bash
+sudo apt install build-essential clang cmake libclang-dev libssl-dev libasound2-dev \
+  libwebkit2gtk-4.1-dev libgtk-layer-shell-dev libayatana-appindicator3-dev libxdo-dev librsvg2-dev
+npm ci
+GGML_NATIVE=OFF npm run app:build -- --bundles deb
+sudo apt install ./src-tauri/target/release/bundle/deb/*.deb
+```
+
+Open Clide from the app menu and install a speech model in onboarding or Models.
+Clide uses your default microphone. The pill floats at the bottom of the screen
+on desktops with layer-shell support. On other Wayland compositors, the
+compositor places the pill window. When it says **Copied**, paste the
+transcript into the app of your choice. If the clipboard is unavailable,
+recover the text from History.
+
+On Wayland, the desktop controls the global shortcut. Use **Set up global
+shortcut** in Clide when your desktop supports the Global Shortcuts portal. On
+Hyprland, add this Lua binding and re-check the shortcut in Clide.
+
+```lua
+hl.bind("ALT + period", hl.dsp.global("com.staraep.clide:dictation"), { description = "Clide dictation" })
+```
+
+For Hyprland configurations using the legacy syntax, use
+`bind = ALT, period, global, com.staraep.clide:dictation`. On X11, set the
+shortcut directly in Clide. The Start dictation button also works without a
+global shortcut. For a development build on Wayland, install the desktop entry
+under `~/.local/share/applications/com.staraep.clide.desktop` and set its
+`Exec` to the absolute path of the built binary.
 
 ### Tests
 

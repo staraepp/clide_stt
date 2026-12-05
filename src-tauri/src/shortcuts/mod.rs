@@ -5,6 +5,11 @@
 //! transitions, which is why the shortcut plugin's `Pressed`/`Released` states
 //! are handled rather than a single "activated" callback.
 
+#[cfg(target_os = "linux")]
+pub mod hyprland;
+#[cfg(target_os = "linux")]
+pub mod portal;
+
 use std::str::FromStr;
 
 use tauri::{AppHandle, Manager};

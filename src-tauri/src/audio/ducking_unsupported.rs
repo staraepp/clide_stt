@@ -1,4 +1,4 @@
-//! Windows audio ducking is unavailable in this initial port.
+//! Audio ducking is unavailable on this platform.
 #[derive(Debug)]
 pub struct Ducked;
 impl Ducked {

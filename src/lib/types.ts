@@ -26,7 +26,7 @@ export type DictationState =
 
 export type DictationStateKind = DictationState["kind"];
 
-export type InsertionMethod = "accessibility" | "typed" | "clipboardPaste";
+export type InsertionMethod = "accessibility" | "typed" | "clipboardPaste" | "clipboard";
 
 export type DictationBehavior = "hold" | "toggle";
 
@@ -106,6 +106,7 @@ export interface SystemStatus {
   settings: AppSettings;
   registeredShortcut: string | null;
   shortcutRegistered: boolean;
+  desktopShortcut: boolean;
   providerName: string;
   modelName: string;
   /** The selected engine can run the selected model right now. */

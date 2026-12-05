@@ -18,7 +18,7 @@ export function stateLabel(state: DictationState): string {
     case "inserting":
       return "Inserting";
     case "complete":
-      return "Done";
+      return state.method === "clipboard" ? "Copied · paste anywhere" : "Done";
     case "captureFailed":
       return "Microphone problem";
     case "transcriptionFailed":

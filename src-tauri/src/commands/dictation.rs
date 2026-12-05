@@ -68,6 +68,9 @@ pub async fn test_insertion() -> Result<String, String> {
         crate::dictation::machine::InsertionMethod::Accessibility => "Accessibility",
         crate::dictation::machine::InsertionMethod::Typed => "typing",
         crate::dictation::machine::InsertionMethod::ClipboardPaste => "clipboard paste",
+        crate::dictation::machine::InsertionMethod::Clipboard => {
+            return Ok("Copied the test text. Paste it into an editable field.".into());
+        }
     };
     Ok(format!("{label} via {method}"))
 }

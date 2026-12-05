@@ -5,8 +5,8 @@ pub mod events;
 pub mod fallback;
 #[cfg(target_os = "macos")]
 pub mod live;
-#[cfg(target_os = "windows")]
-#[path = "live_windows.rs"]
+#[cfg(not(target_os = "macos"))]
+#[path = "live_unsupported.rs"]
 pub mod live;
 pub mod machine;
 pub mod pipeline;

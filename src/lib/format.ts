@@ -1,3 +1,4 @@
+import { isLinux, isMac } from "./platform";
 /** Presentation helpers shared by the dashboard and history views. */
 
 const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -36,8 +37,8 @@ export function preview(text: string, maxLength = 120): string {
  * Render a Tauri accelerator as macOS glyphs: "Alt+Space" -> ["⌥", "Space"].
  */
 export function shortcutKeys(accelerator: string): string[] {
-  const windows = typeof navigator !== "undefined" && /Win/i.test(navigator.platform);
-  const glyphs: Record<string, string> = windows ? { cmd: "Win", command: "Win", super: "Win", cmdorctrl: "Ctrl", commandorcontrol: "Ctrl", ctrl: "Ctrl", control: "Ctrl", alt: "Alt", option: "Alt", shift: "Shift" } : {
+  const systemKey = isLinux ? "Super" : "Win";
+  const glyphs: Record<string, string> = !isMac ? { cmd: systemKey, command: systemKey, super: systemKey, cmdorctrl: "Ctrl", commandorcontrol: "Ctrl", ctrl: "Ctrl", control: "Ctrl", alt: "Alt", option: "Alt", shift: "Shift" } : {
     cmd: "⌘",
     command: "⌘",
     super: "⌘",

@@ -1,3 +1,4 @@
+import { isLinux } from "@/lib/platform";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -26,6 +27,7 @@ export function App() {
   // Native persistence makes this a real once-per-day check across launches,
   // rather than one request every time React remounts.
   useEffect(() => {
+    if (isLinux) return;
     commands
       .checkForUpdates(false)
       .catch((error) => console.debug("background update check skipped", error));

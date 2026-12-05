@@ -32,13 +32,13 @@ export function DictationCard({
     >
       <CardHeader
         label="Dictation"
-        action={<Keys accelerator={status.settings.shortcut} />}
+        action={status.registeredShortcut && <Keys accelerator={status.registeredShortcut} />}
       />
 
       <Ribbon
         state={state}
         levelRef={levelRef}
-        shortcut={shortcutKeys(status.settings.shortcut).join(" ")}
+        shortcut={status.registeredShortcut && shortcutKeys(status.registeredShortcut).join(" ")}
         behavior={status.settings.behavior}
       />
 
@@ -80,11 +80,11 @@ export function DictationCard({
           </Button>
         )}
 
-        <span className="ml-auto flex items-center gap-1.5 text-[12.5px] text-ink-2">
+        {status.registeredShortcut && <span className="ml-auto flex items-center gap-1.5 text-[12.5px] text-ink-2">
           {status.settings.behavior === "hold" ? "Hold" : "Press"}
-          <Keys accelerator={status.settings.shortcut} />
+          <Keys accelerator={status.registeredShortcut ?? ""} />
           in any application
-        </span>
+        </span>}
       </div>
     </Card>
   );
