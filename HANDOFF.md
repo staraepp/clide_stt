@@ -26,6 +26,11 @@ this file only records *state of the build*, never product decisions.
   `AppState` first and then builds them from the config, as on macOS.
 - Found while installing the rebuilt 2.1.4 CUDA package. The previous Windows
   installer had the same crash; the macOS release was unaffected.
+- Verified with the rebuilt NSIS installer installed over 2.1.4 on this
+  machine: the app stays alive, registers the shortcut, starts the Local API,
+  loads the selected Whisper model in 331 ms, primes inference in 184 ms, and
+  `POST /v1/audio/transcriptions` returned the JFK transcript (HTTP 200).
+  GPU memory rose by 575 MiB while the model was resident.
 
 # WINDOWS CUDA ON SM_120 FIX (2026-12-06)
 
