@@ -26,8 +26,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # Local inference. Metal-accelerated on Apple Silicon; no network at run time.
 futures-util = "0.3"
-# Local Parakeet via ONNX Runtime.
-parakeet-rs = "0.3"
+# Local Parakeet via ONNX Runtime. 0.4.4 pins ort 2.0.0-rc.15, whose CUDA
+# provider includes Blackwell (sm_120) kernels; rc.13's did not.
+parakeet-rs = "0.4.4"
 # Apple Intelligence's on-device model, for the Rewrite mode. macOS 26+ only.
 # Apple's built-in speech recognition.
 tauri = { version = "2", features = ["macos-private-api", "tray-icon", "image-png"] }
@@ -90,7 +91,7 @@ version = "0.16"
 default-features = false
 
 [target.'cfg(target_os = "windows")'.dependencies.ort]
-version = "2.0.0-rc.13"
+version = "2.0.0-rc.15"
 default-features = false
 features = ["std", "ndarray"]
 

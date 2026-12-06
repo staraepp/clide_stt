@@ -5,7 +5,7 @@
 //! differences stop at this module's edge.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use async_trait::async_trait;
@@ -187,6 +187,40 @@ impl TranscriptionProvider for LocalParakeetProvider {
     }
 }
 
+/// Parakeet's CTC export contains a `BiasSoftmax` node that the CUDA
+/// execution provider implements with cuDNN. Without cuDNN the session loads
+/// and then fails on the first inference, so choose the CPU up front.
+#[cfg(all(target_os = "windows", feature = "cuda"))]
+fn cudnn_available() -> bool {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryW(name: *const u16) -> *mut std::ffi::c_void;
+        fn FreeLibrary(module: *mut std::ffi::c_void) -> i32;
+    }
+    let name: Vec<u16> = "cudnn64_9.dll\0".encode_utf16().collect();
+    let module = unsafe { LoadLibraryW(name.as_ptr()) };
+    if module.is_null() {
+        return false;
+    }
+    unsafe { FreeLibrary(module) };
+    true
+}
+
+/// One ONNX Runtime environment per process, shared by every Parakeet session.
+fn ort_environment() -> Option<parakeet_rs::ort::environment::Environment> {
+    static ENVIRONMENT: OnceLock<Option<parakeet_rs::ort::environment::Environment>> =
+        OnceLock::new();
+    ENVIRONMENT
+        .get_or_init(|| match parakeet_rs::ort::init().build() {
+            Ok(environment) => Some(environment),
+            Err(error) => {
+                tracing::warn!(%error, "could not start ONNX Runtime");
+                None
+            }
+        })
+        .clone()
+}
+
 fn ensure_loaded(
     loaded: &mut Option<Loaded>,
     directory: &std::path::Path,
@@ -204,15 +238,26 @@ fn ensure_loaded(
         provider: PROVIDER_ID,
         detail: format!("the model could not be loaded: {e}"),
     };
+    // parakeet-rs 0.4 requires the process-wide ONNX Runtime environment to be
+    // handed to every session.
+    let Some(environment) = ort_environment() else {
+        return Err(failure("ONNX Runtime could not start".into()));
+    };
+    #[allow(unused_mut)]
+    let mut config = parakeet_rs::ExecutionConfig::new().with_environment(environment);
     // parakeet-rs registers CUDA first and keeps CPU as a required fallback,
     // so an unavailable driver does not make the engine unusable.
     #[cfg(all(target_os = "windows", feature = "cuda"))]
-    let config = Some(
-        parakeet_rs::ExecutionConfig::new()
-            .with_execution_provider(parakeet_rs::ExecutionProvider::Cuda),
-    );
-    #[cfg(not(all(target_os = "windows", feature = "cuda")))]
-    let config = None;
+    {
+        // TDT transcribes on CUDA without cuDNN; the CTC export's BiasSoftmax
+        // does not.
+        if arch == ParakeetArch::Tdt || cudnn_available() {
+            config = config.with_execution_provider(parakeet_rs::ExecutionProvider::Cuda);
+        } else {
+            tracing::warn!("Parakeet CTC needs cuDNN 9 for CUDA; using the CPU");
+        }
+    }
+    let config = Some(config);
 
     let model = match arch {
         ParakeetArch::Tdt => ResidentModel::Tdt(

@@ -272,7 +272,13 @@ mod tests {
 
     #[test]
     fn clide_itself_never_gets_the_glossary() {
-        let clide = app("clide", "com.staraep.clide");
+        #[allow(unused_mut)]
+        let mut clide = app("clide", "com.staraep.clide");
+        // macOS identifies the app by bundle id; Windows by the process id.
+        #[cfg(target_os = "windows")]
+        {
+            clide.pid = Some(std::process::id() as i32);
+        }
         assert!(!primes_glossary(TechnicalVocabulary::Always, &clide));
     }
 }

@@ -17,13 +17,25 @@ if (-not $cudaPath) {
 $useCuda = -not $CpuOnly -and $nvcc -and (Test-Path $nvcc)
 $features = @()
 
+# whisper-rs-sys regenerates bindings with bindgen, which needs libclang.
+if (-not $env:LIBCLANG_PATH) {
+  $libclang = Join-Path ${env:ProgramFiles} "LLVM\bin\libclang.dll"
+  if (-not (Test-Path $libclang)) {
+    $clang = Get-Command clang.exe -ErrorAction SilentlyContinue
+    if ($clang) { $libclang = Join-Path (Split-Path $clang.Source -Parent) "libclang.dll" }
+  }
+  if (Test-Path $libclang) { $env:LIBCLANG_PATH = Split-Path $libclang -Parent }
+}
+
 if ($useCuda) {
+  # The vendored whisper-rs-sys build script reads CUDA_PATH directly.
+  if (-not $env:CUDA_PATH) { $env:CUDA_PATH = $cudaPath }
   $versionOutput = (& $nvcc --version 2>&1 | Out-String)
   if ($LASTEXITCODE -ne 0 -or $versionOutput -notmatch "release\s+(\d+)") {
     throw "Could not determine the CUDA toolkit version from nvcc."
   }
   $cudaMajor = [int]$Matches[1]
-  # ort 2.0.0-rc.13 currently ships its Windows CUDA provider for CUDA 13.
+  # ort 2.0.0-rc.15 currently ships its Windows CUDA provider for CUDA 13.
   if ($cudaMajor -ne 13) {
     throw "The combined Whisper/Parakeet CUDA build currently requires CUDA 13.x. Use -CpuOnly for a CPU build."
   }
@@ -97,6 +109,24 @@ if ($useCuda) {
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $dll) { throw "CUDA 13 runtime DLL was not found: $name" }
     Copy-Item $dll "src-tauri/windows-runtime/$name" -Force
+  }
+
+  # Parakeet CTC's BiasSoftmax node needs cuDNN 9. TDT and Whisper do not.
+  # Bundle it when the machine has it; otherwise CTC falls back to the CPU.
+  $cudnn = $null
+  foreach ($root in @($env:CUDNN_PATH, $env:CUDNN_HOME, $cudaPath)) {
+    if (-not $root) { continue }
+    foreach ($sub in @("bin", "bin/x64", "")) {
+      $candidate = Get-ChildItem (Join-Path $root $sub) -Filter "cudnn64_9.dll" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+      if ($candidate) { $cudnn = $candidate.Directory; break }
+    }
+    if ($cudnn) { break }
+  }
+  if ($cudnn) {
+    Copy-Item (Join-Path $cudnn "cudnn*.dll") "src-tauri/windows-runtime/" -Force
+    Write-Host "Bundling cuDNN 9 from $cudnn (Parakeet CTC CUDA)."
+  } else {
+    Write-Host "cuDNN 9 not found: Parakeet TDT and Whisper use CUDA; Parakeet CTC uses the CPU."
   }
 }
 

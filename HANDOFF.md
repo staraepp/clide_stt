@@ -13,7 +13,52 @@ https://clide.staraep.fun.
 Read `blueprint.md` (product truth) and `AGENTS.md` (engineering rules) first —
 this file only records *state of the build*, never product decisions.
 
-**Last updated:** 2026-12-03, README rewritten; v2.1.4 remains current.
+**Last updated:** 2026-12-06, Windows CUDA fixed on sm_120; v2.1.4 remains current.
+
+# WINDOWS CUDA ON SM_120 FIX (2026-12-06)
+
+- Whisper was already CUDA-compiled for the local GPU architecture; Parakeet
+  was not. The pinned `ort` 2.0.0-rc.13 (ONNX Runtime 1.28) CUDA provider
+  carried only `sm_75`/`sm_80`/`sm_90` cubins, so on an RTX 5050 (sm_120) the
+  CUDA execution provider could not launch a kernel and ONNX Runtime silently
+  fell back to the CPU.
+- `parakeet-rs` is now 0.4.4, which pins `ort` 2.0.0-rc.15 (ONNX Runtime 1.31).
+  Its CUDA provider contains `-arch sm_120a` fatbin entries (53 occurrences in
+  the DLL; rc.13 had none). `parakeet-rs` 0.4 also requires an explicit
+  process-wide ONNX Runtime environment, so `providers/local/parakeet.rs`
+  creates it once with `ort::init().build()` and passes it to every session.
+- `scripts/build-windows.ps1` now locates `libclang.dll` for bindgen (next to
+  `clang.exe` or under `Program Files\LLVM`) and exports `CUDA_PATH` when only
+  `nvcc.exe` is on `PATH`. Both previously required manual setup on a clean
+  machine.
+- The CUDA build still targets the local GPU architecture. On this machine
+  (CUDA 13.3, `CUDAARCHS=120`) CMake emitted
+  `--generate-code=arch=compute_120a,code=[compute_120a,sm_120a]`.
+- The quantised CTC model stores its external weights as
+  `model_int8.onnx_data`, the name ONNX Runtime resolves from inside the
+  model. It was stored as `model.onnx_data`, which rc.15 rejects.
+- `parakeet-rs` 0.4 also needs cuDNN 9 for the CTC export's `BiasSoftmax`
+  node. TDT and Whisper do not. Without `cudnn64_9.dll`, `parakeet.rs`
+  chooses the CPU for CTC up front instead of failing mid-inference. The
+  build script bundles `cudnn*.dll` when `CUDNN_PATH`/`CUDNN_HOME` (or the
+  CUDA toolkit) has them.
+- Verified on an RTX 5050 Laptop (8 GB, driver 621.47 / CUDA UMD 13.5,
+  toolkit 13.3, Visual Studio 18, Rust 1.99):
+  - `cargo check --features cuda` and CPU `cargo check` pass.
+  - `cargo test --features cuda --lib`: 289 passed, 0 failed, 3 ignored.
+    Seven macOS-shaped assertions were made platform-aware so the native
+    Windows suite can run.
+  - `cargo build --features cuda` links; the debug app launches and stays
+    alive.
+  - Whisper: `ggml_cuda_init: found 1 CUDA devices` -> RTX 5050, compute
+    capability 12.0; `using CUDA0 backend`; an 11 s clip took 3550 ms cold
+    and 86-95 ms warm.
+  - Parakeet TDT int8: 11 s clip 1.2-1.6 s warm; nvidia-smi showed +729 MiB
+    GPU memory and 24% utilization. Works without cuDNN.
+  - Parakeet CTC int8 with cuDNN 9: 2.0 s; +540 MiB GPU memory, 38%
+    utilization. Without cuDNN it now completes on the CPU.
+- Not verified: NSIS installer execution, macOS regression run, live
+  microphone dictation and insertion.
 
 # README REWRITE (2026-12-03)
 
