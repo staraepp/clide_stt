@@ -15,6 +15,18 @@ this file only records *state of the build*, never product decisions.
 
 **Last updated:** 2026-12-06, Windows CUDA fixed on sm_120; v2.1.4 remains current.
 
+# WINDOWS STARTUP CONFIG FIX (2026-12-06)
+
+- `tauri.windows.conf.json` defines its own `windows` array, which replaces the
+  base config's array rather than merging into it. It omitted `create: false`,
+  so the v2.1.4 ordering fix had never applied on Windows: the installed
+  release aborted at launch with `state() called before manage() for
+  clide_lib::state::AppState`.
+- Both Windows window entries now set `create: false`; `setup` manages
+  `AppState` first and then builds them from the config, as on macOS.
+- Found while installing the rebuilt 2.1.4 CUDA package. The previous Windows
+  installer had the same crash; the macOS release was unaffected.
+
 # WINDOWS CUDA ON SM_120 FIX (2026-12-06)
 
 - Whisper was already CUDA-compiled for the local GPU architecture; Parakeet

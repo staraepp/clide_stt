@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### Fixed
+- The Windows platform config now sets `create: false` on both windows, so the
+  2.1.4 startup ordering fix applies there too instead of aborting with
+  `state() called before manage()`.
 - Parakeet CUDA acceleration on RTX 50-series cards. The Windows build pinned
   `ort` 2.0.0-rc.13 (ONNX Runtime 1.28), whose CUDA provider has no `sm_120`
   kernels, so a CUDA build silently ran Parakeet on the CPU there. `parakeet-rs`

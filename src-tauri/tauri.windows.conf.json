@@ -5,6 +5,7 @@
       {
         "label": "main",
         "title": "Clide",
+        "create": false,
         "url": "index.html",
         "width": 1180,
         "height": 800,
@@ -16,6 +17,7 @@
       },
       {
         "label": "hud",
+        "create": false,
         "url": "hud.html",
         "width": 340,
         "height": 56,
