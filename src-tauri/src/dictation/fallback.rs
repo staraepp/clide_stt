@@ -108,6 +108,7 @@ mod tests {
             );
         }
 
+        #[cfg(target_os = "macos")]
         assert!(
             found.iter().any(|c| c.provider.id() == "apple"),
             "Apple Speech ships with macOS and should always be able to rescue"

@@ -413,7 +413,9 @@ pub fn catalog() -> Vec<CatalogEntry> {
             multilingual: false,
             files: vec![
                 ctc_file("model.onnx", "onnx/model_int8.onnx", 1_303_007),
-                ctc_file("model.onnx_data", "onnx/model_int8.onnx_data", 610_974_468),
+                // ONNX resolves external data by the name stored inside the
+                // model, not by the model's own file name.
+                ctc_file("model_int8.onnx_data", "onnx/model_int8.onnx_data", 610_974_468),
                 ctc_file("tokenizer.json", "tokenizer.json", 412_363),
             ],
         },
@@ -809,13 +811,13 @@ mod tests {
         let ctc = find("parakeet-ctc-0.6b-int8").unwrap();
         let names: Vec<&str> = ctc.files.iter().map(|f| f.name.as_str()).collect();
         assert!(names.contains(&"model.onnx"));
-        assert!(names.contains(&"model.onnx_data"));
+        assert!(names.contains(&"model_int8.onnx_data"));
         assert!(names.contains(&"tokenizer.json"));
 
         let weights = ctc
             .files
             .iter()
-            .find(|f| f.name == "model.onnx_data")
+            .find(|f| f.name == "model_int8.onnx_data")
             .unwrap();
         assert!(weights.url.contains("model_int8.onnx_data"));
     }

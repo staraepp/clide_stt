@@ -244,6 +244,10 @@ mod readiness_tests {
 
     /// A fresh install has no downloaded models, yet must be able to dictate:
     /// the default engine has to count as ready on its own.
+    ///
+    /// macOS-only: Apple Speech ships with the OS. Windows defaults to local
+    /// Whisper, whose model is a download.
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_default_engine_is_ready_on_a_fresh_install() {
         let registry = ProviderRegistry::new(ModelStore::new(

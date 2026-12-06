@@ -455,9 +455,18 @@ mod tests {
         settings.refine_engines = vec!["groq-rewrite".into(), "apple-intelligence".into()];
 
         assert!(reconcile(&mut settings, &providers, &refiners));
-        assert_eq!(settings.provider_id, "apple");
-        assert_eq!(settings.model_id, "apple-speech");
-        assert_eq!(settings.refine_engines, vec!["apple-intelligence".to_string()]);
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(settings.provider_id, "apple");
+            assert_eq!(settings.model_id, "apple-speech");
+            assert_eq!(settings.refine_engines, vec!["apple-intelligence".to_string()]);
+        }
+        #[cfg(target_os = "windows")]
+        {
+            assert_eq!(settings.provider_id, "local-whisper");
+            assert_eq!(settings.model_id, "whisper-base");
+            assert!(settings.refine_engines.is_empty());
+        }
     }
 
     #[test]
@@ -467,6 +476,9 @@ mod tests {
         let refiners = RefinerRegistry::new();
 
         let mut settings = AppSettings::defaults("local-whisper", "whisper-base");
+        // Windows has no refine engine, so the macOS default is correctly pruned.
+        #[cfg(target_os = "windows")]
+        settings.refine_engines.clear();
         assert!(!reconcile(&mut settings, &providers, &refiners));
         assert_eq!(settings.provider_id, "local-whisper");
         assert_eq!(settings.model_id, "whisper-base");

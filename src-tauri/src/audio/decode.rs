@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn a_text_file_is_unreadable_not_a_panic() {
-        let path = temp("not-audio.m4a");
+        let path = temp("not-audio.wav");
         std::fs::write(&path, b"this is not audio").unwrap();
         let result = decode_to_16k_mono(&path);
         let _ = std::fs::remove_file(&path);
@@ -257,14 +257,19 @@ mod tests {
 
     #[test]
     fn the_error_names_the_formats_that_work() {
-        let message = DecodeError::Unsupported("webm".into()).to_string();
-        assert!(message.contains("wav") && message.contains("m4a"));
+        let message = DecodeError::Unsupported("webm".into()).to_string().to_lowercase();
+        assert!(message.contains("wav"));
+        #[cfg(target_os = "macos")]
+        assert!(message.contains("m4a"));
     }
 }
 
 #[cfg(target_os = "windows")]
 pub fn decode_to_16k_mono(path: &Path) -> Result<Vec<i16>, DecodeError> {
- let mut reader = hound::WavReader::open(path).map_err(|_| DecodeError::Unsupported("Windows imports currently support PCM WAV only".into()))?;
+ let mut reader = hound::WavReader::open(path).map_err(|e| match path.extension().and_then(|x| x.to_str()) {
+     Some(ext) if ext.eq_ignore_ascii_case("wav") => DecodeError::Unreadable(e.to_string()),
+     _ => DecodeError::Unsupported("Windows imports currently support PCM WAV only".into()),
+ })?;
  let spec = reader.spec();
  if spec.sample_rate == 0 || spec.channels == 0 || spec.bits_per_sample == 0 { return Err(DecodeError::Unreadable("invalid WAV format".into())); }
  if reader.duration() as f64 / spec.sample_rate.max(1) as f64 > MAX_SECONDS as f64 { return Err(DecodeError::TooLong); }

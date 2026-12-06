@@ -111,15 +111,17 @@ Use the bundled app rather than `npm run app` for anything involving permissions
 macOS grants microphone and Accessibility access to a bundle identity, and the
 dev binary does not have a stable one.
 
-On Windows, install Rust, Node, the Visual Studio C++ build tools and WebView2,
-then:
+On Windows, install Rust, Node, the Visual Studio C++ build tools, LLVM (the
+bindings need libclang) and WebView2, then:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1
 ```
 
 CUDA 13 is optional; the script builds the CUDA package when it finds `nvcc`, and
-`-CpuOnly` builds without it. See [`docs/windows-port.md`](docs/windows-port.md).
+`-CpuOnly` builds without it. Parakeet CTC models also want cuDNN 9 for CUDA
+(set `CUDNN_PATH`); without it they use the CPU while Whisper and Parakeet TDT
+stay on the GPU. See [`docs/windows-port.md`](docs/windows-port.md).
 
 ### Tests
 

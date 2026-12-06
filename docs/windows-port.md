@@ -38,9 +38,22 @@ installed already; it does not silently download a runtime.
 For GPU acceleration, install the CUDA 13.x toolkit and an NVIDIA driver that
 supports the target GPU. With `CUDA_PATH` set or `nvcc.exe` on `PATH`, the script
 enables the `cuda` Cargo feature automatically. Use `-CpuOnly` to force the
-original CPU build.
+original CPU build. The build also needs libclang (LLVM); the script looks for
+`libclang.dll` next to `clang.exe` or in `Program Files\LLVM`.
 The combined CUDA path currently requires CUDA 13 because that is the Windows
 CUDA provider shipped by the pinned ONNX Runtime dependency.
+
+The Parakeet path uses `parakeet-rs` 0.4.4, which pins `ort` 2.0.0-rc.15 (ONNX
+Runtime 1.31). Its CUDA provider includes `sm_120a` kernels; the older rc.13
+provider had only `sm_75`/`sm_80`/`sm_90`, so on RTX 50-series cards Parakeet
+silently fell back to the CPU. Whisper is compiled from source for the local
+GPU by the same build.
+
+Whisper and the Parakeet TDT models need only the CUDA runtime. The CTC
+exports contain an ONNX Runtime `BiasSoftmax` node implemented with cuDNN 9:
+Point `CUDNN_PATH` or `CUDNN_HOME` at a cuDNN 9 install (or put its `bin\x64`
+on `PATH`) and the build script bundles the `cudnn*.dll` files. Without
+`cudnn64_9.dll`, Parakeet CTC uses the CPU; it does not fail.
 
 The Windows runtime directory contains DirectML and, for CUDA builds, the ONNX
 Runtime CUDA provider plus `cudart64_13.dll`, `cublas64_13.dll` and

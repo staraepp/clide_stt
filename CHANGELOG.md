@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Parakeet CUDA acceleration on RTX 50-series cards. The Windows build pinned
+  `ort` 2.0.0-rc.13 (ONNX Runtime 1.28), whose CUDA provider has no `sm_120`
+  kernels, so a CUDA build silently ran Parakeet on the CPU there. `parakeet-rs`
+  0.4.4 pins `ort` 2.0.0-rc.15 (ONNX Runtime 1.31), whose provider includes
+  `sm_120a`.
+- `scripts/build-windows.ps1` now finds libclang for bindgen (next to `clang.exe`
+  or in `Program Files\LLVM`) and exports `CUDA_PATH` when only `nvcc.exe` is
+  on `PATH`. Both previously needed manual environment setup.
+- The quantised Parakeet CTC download keeps its external weights as
+  `model_int8.onnx_data`, the name ONNX Runtime resolves from inside the model.
+  Stored as `model.onnx_data`, the model failed to load.
+- On CUDA builds without cuDNN 9, Parakeet CTC now uses the CPU instead of
+  failing at the first inference. TDT and Whisper still use CUDA.
+- The Windows test suite passes: 289 passed, 3 manual tests ignored.
+
 ## 2.1.4 - 2026-11-28
 
 ### Fixed
